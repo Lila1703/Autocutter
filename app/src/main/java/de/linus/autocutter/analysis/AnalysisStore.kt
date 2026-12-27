@@ -5,7 +5,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 
-/** Merkt sich Bewegungskurven im App-Cache, damit ein Video nur einmal analysiert werden muss. */
+/** Keeps motion curves in the app cache so a video only has to be analyzed once. */
 class AnalysisStore(context: Context) {
     private val dir = File(context.cacheDir, "analysis")
 
@@ -42,7 +42,7 @@ class AnalysisStore(context: Context) {
     private fun file(key: String) = File(dir, "$key.curve")
 
     private companion object {
-        /** Erhöhen, wenn sich die Bewertung ändert; alte Kurven werden dann verworfen. */
+        /** Increase when the scoring changes; old curves are then discarded. */
         const val VERSION = 1
     }
 }

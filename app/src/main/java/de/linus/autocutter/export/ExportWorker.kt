@@ -23,7 +23,7 @@ import java.io.IOException
 enum class ExportMode { SINGLE_VIDEO, SEPARATE_CLIPS }
 
 class ExportWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
-    private val notification = ProgressNotification(context, id, "Video wird exportiert", 2)
+    private val notification = ProgressNotification(context, id, "Exporting video", 2)
     private val resolver = context.contentResolver
 
     override fun getForegroundInfo(): ForegroundInfo = notification.foregroundInfo()
@@ -46,7 +46,7 @@ class ExportWorker(context: Context, params: WorkerParameters) : Worker(context,
                 val files = if (mode == ExportMode.SINGLE_VIDEO) listOf(ranges) else ranges.map { listOf(it) }
                 var finishedUs = 0L
                 files.forEachIndexed { i, fileRanges ->
-                    val name = if (mode == ExportMode.SINGLE_VIDEO) "${baseName}_geschnitten.mp4" else "%s_%02d.mp4".format(baseName, i + 1)
+                    val name = if (mode == ExportMode.SINGLE_VIDEO) "${baseName}_cut.mp4" else "%s_%02d.mp4".format(baseName, i + 1)
                     val uri = createOutput(name).also { outputs += it }
                     val complete = resolver.openFileDescriptor(uri, "rw")!!.use { fd ->
                         cutter.write(fileRanges, FileOutputStream(fd.fileDescriptor), ::isStopped) { us -> report((finishedUs + us).toFloat() / totalUs) }
@@ -64,9 +64,9 @@ class ExportWorker(context: Context, params: WorkerParameters) : Worker(context,
         } catch (e: UnsupportedVideoException) {
             return failure(e, e.message!!)
         } catch (e: SecurityException) {
-            return failure(e, "Kein Zugriff mehr auf das Video. Bitte neu auswählen.")
-        } catch (e: Exception) { // Muxer, Extractor und MediaStore werfen sehr verschiedene Fehler
-            return failure(e, "Der Export ist fehlgeschlagen.")
+            return failure(e, "No longer allowed to access the video. Please select it again.")
+        } catch (e: Exception) { // muxer, extractor and MediaStore throw many different errors
+            return failure(e, "The export failed.")
         } finally {
             if (!done) outputs.forEach { runCatching { resolver.delete(it, null, null) } }
         }
@@ -86,10 +86,10 @@ class ExportWorker(context: Context, params: WorkerParameters) : Worker(context,
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
         return resolver.insert(COLLECTION, values)
-            ?: throw IOException("MediaStore hat keine Datei angelegt")
+            ?: throw IOException("MediaStore did not create a file")
     }
 
-    /** Schätzt die Zielgröße aus Dateigröße und Anteil der Laufzeit. */
+    /** Estimates the output size from the file size and the share of the running time. */
     private fun checkSpace(source: Uri, exportUs: Long) {
         val size = resolver.openAssetFileDescriptor(source, "r")?.use { it.length } ?: return
         val sourceUs = inputData.getLong(KEY_DURATION, 0)
@@ -97,14 +97,14 @@ class ExportWorker(context: Context, params: WorkerParameters) : Worker(context,
         val needed = (size.toDouble() * exportUs / sourceUs * 1.1).toLong() + 50_000_000
         val free = StatFs(Environment.getExternalStorageDirectory().path).availableBytes
         if (free < needed) {
-            throw NotEnoughSpaceException("Zu wenig Speicherplatz: etwa ${megabytes(needed)} nötig, ${megabytes(free)} frei.")
+            throw NotEnoughSpaceException("Not enough storage: about ${megabytes(needed)} needed, ${megabytes(free)} free.")
         }
     }
 
     private fun megabytes(bytes: Long) = "%,d MB".format(bytes / 1_000_000)
 
     private fun failure(e: Exception, message: String): Result {
-        Log.e("Autocutter", "Export fehlgeschlagen", e)
+        Log.e("Autocutter", "Export failed", e)
         return Result.failure(Data.Builder().putString(KEY_ERROR, message).build())
     }
 
@@ -116,7 +116,7 @@ class ExportWorker(context: Context, params: WorkerParameters) : Worker(context,
         const val KEY_ERROR = "error"
         const val KEY_OUTPUT_IDS = "outputs"
 
-        /** WorkManager erlaubt nur 10 KB Eingabedaten. */
+        /** WorkManager only allows 10 KB of input data. */
         const val MAX_SEGMENTS = 500
         private const val KEY_URI = "uri"
         private const val KEY_NAME = "name"

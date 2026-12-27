@@ -18,32 +18,32 @@ class UnsupportedVideoException(message: String, cause: Throwable? = null) : IOE
 class SampledVideo(val durationUs: Long, val frames: List<LumaFrame>)
 
 /**
- * Liest ein Video und verkleinert ausgewählte Bilder auf das Helligkeitsraster.
+ * Reads a video and shrinks selected frames to the brightness grid.
  *
- * Normalerweise werden nur Keyframes dekodiert. Liegen sie zu weit auseinander, wird das ganze Video
- * dekodiert und regelmäßig abgetastet.
+ * Normally only keyframes are decoded. If they are too far apart, the whole video is decoded and
+ * sampled at regular intervals.
  */
 class FrameSampler(private val context: Context) {
 
-    /** [onProgress] bekommt 0..1. [isCancelled] wird laufend geprüft; bei Abbruch ist das Ergebnis null. */
+    /** [onProgress] receives 0..1. [isCancelled] is checked continuously; the result is null if cancelled. */
     fun sample(uri: Uri, isCancelled: () -> Boolean, onProgress: (Float) -> Unit): SampledVideo? {
         val extractor = MediaExtractor()
         try {
             try {
                 extractor.setDataSource(context, uri, null)
             } catch (e: IOException) {
-                throw UnsupportedVideoException("Die Datei lässt sich nicht als Video öffnen.", e)
+                throw UnsupportedVideoException("The file cannot be opened as a video.", e)
             }
             val track = extractor.findTrack("video/")
-                ?: throw UnsupportedVideoException("Die Datei enthält keine Videospur.")
+                ?: throw UnsupportedVideoException("The file does not contain a video track.")
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
             val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
-            if (durationUs <= 0) throw UnsupportedVideoException("Die Länge des Videos ist unbekannt.")
+            if (durationUs <= 0) throw UnsupportedVideoException("The length of the video is unknown.")
 
             val keyframesOnly = hasFrequentKeyframes(extractor)
             val frames = decode(extractor, format, durationUs, keyframesOnly, isCancelled, onProgress) ?: return null
-            if (frames.isEmpty()) throw UnsupportedVideoException("Aus dem Video ließen sich keine Bilder lesen.")
+            if (frames.isEmpty()) throw UnsupportedVideoException("No frames could be read from the video.")
             return SampledVideo(durationUs, frames)
         } finally {
             extractor.release()
@@ -106,7 +106,7 @@ class FrameSampler(private val context: Context) {
                     lastActivity = SystemClock.elapsedRealtime()
                     if (info.size > 0 && (keyframesOnly || info.presentationTimeUs >= nextSampleUs)) {
                         codec.getOutputImage(index)?.use { frames += LumaFrame(info.presentationTimeUs, shrink(it)) }
-                            ?: throw UnsupportedVideoException("Der Decoder liefert ein unbekanntes Bildformat.")
+                            ?: throw UnsupportedVideoException("The decoder returned an unknown image format.")
                         nextSampleUs = info.presentationTimeUs + DENSE_SAMPLE_INTERVAL_US
                         onProgress((info.presentationTimeUs.toFloat() / durationUs).coerceIn(0f, 1f))
                     }
@@ -114,11 +114,11 @@ class FrameSampler(private val context: Context) {
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return frames
                 }
                 if (SystemClock.elapsedRealtime() - lastActivity > STALL_TIMEOUT_MS) {
-                    throw UnsupportedVideoException("Der Videodecoder reagiert nicht mehr.")
+                    throw UnsupportedVideoException("The video decoder stopped responding.")
                 }
             }
-        } catch (e: IllegalStateException) { // schließt MediaCodec.CodecException ein
-            throw UnsupportedVideoException("Beim Lesen des Videos ist ein Fehler aufgetreten.", e)
+        } catch (e: IllegalStateException) { // includes MediaCodec.CodecException
+            throw UnsupportedVideoException("An error occurred while reading the video.", e)
         } finally {
             codec.release()
         }
@@ -126,18 +126,18 @@ class FrameSampler(private val context: Context) {
 
     private fun openDecoder(source: MediaFormat): MediaCodec {
         val format = MediaFormat(source)
-        // Die Drehung ist für die Erkennung egal.
+        // Rotation does not matter for detection.
         format.setInteger(MediaFormat.KEY_ROTATION, 0)
         val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
         var name = list.findDecoderForFormat(MediaFormat(format).apply { setString(MediaFormat.KEY_FRAME_RATE, null) })
         if (name == null && format.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION) {
-            // Dolby-Vision-Aufnahmen von Handys enthalten eine HEVC-kompatible Basis.
+            // Dolby Vision recordings from phones contain an HEVC-compatible base layer.
             format.setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_VIDEO_HEVC)
             format.removeKey(MediaFormat.KEY_PROFILE)
             format.removeKey(MediaFormat.KEY_LEVEL)
             name = list.findDecoderForFormat(MediaFormat(format).apply { setString(MediaFormat.KEY_FRAME_RATE, null) })
         }
-        if (name == null) throw UnsupportedVideoException("Dieses Handy kann das Videoformat nicht abspielen.")
+        if (name == null) throw UnsupportedVideoException("This phone cannot play the video format.")
 
         val codec = MediaCodec.createByCodecName(name)
         try {
@@ -148,7 +148,7 @@ class FrameSampler(private val context: Context) {
                 MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible
             }
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT, color)
-            // Kein Wiedergabetempo vorgeben: so schnell dekodieren wie möglich.
+            // Do not ask for a playback rate: decode as fast as possible.
             format.setInteger(MediaFormat.KEY_PRIORITY, 1)
             format.setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toInt())
             codec.configure(format, null, null, 0)
@@ -156,7 +156,7 @@ class FrameSampler(private val context: Context) {
             return codec
         } catch (e: Exception) {
             codec.release()
-            throw UnsupportedVideoException("Der Videodecoder lässt sich nicht starten.", e)
+            throw UnsupportedVideoException("The video decoder could not be started.", e)
         }
     }
 
@@ -167,14 +167,14 @@ class FrameSampler(private val context: Context) {
             (getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_VIDEO_HEVC && profile in HEVC_TEN_BIT_PROFILES)
     }
 
-    /** Mittelt je Rasterzelle [POINTS]×[POINTS] Bildpunkte der Helligkeitsebene. */
+    /** Averages [POINTS]×[POINTS] pixels of the luma plane per grid cell. */
     private fun shrink(image: Image): ByteArray {
         val plane = image.planes[0]
         val buffer = plane.buffer
         val crop = image.cropRect
         val rowStride = plane.rowStride
         val pixelStride = plane.pixelStride
-        // P010 speichert 10 Bit linksbündig in zwei Bytes; das zweite enthält die oberen 8 Bit.
+        // P010 stores 10 bits left-aligned in two bytes; the second one holds the upper 8 bits.
         val byteOffset = if (image.format == ImageFormat.YCBCR_P010) 1 else 0
         val columns = IntArray(GRID_WIDTH * POINTS) {
             (crop.left + ((it + 0.5f) * crop.width() / (GRID_WIDTH * POINTS)).toInt()) * pixelStride + byteOffset

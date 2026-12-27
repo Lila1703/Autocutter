@@ -53,7 +53,7 @@ import de.linus.autocutter.Screen
 import de.linus.autocutter.analysis.Segment
 import kotlinx.coroutines.delay
 
-/** Was der Player gerade von selbst abspielt. */
+/** What the player is currently playing on its own. */
 private sealed interface Playback {
     data object Free : Playback
     data class Scene(val id: Int) : Playback
@@ -95,7 +95,7 @@ fun ReviewScreen(state: Screen.Review, model: MainViewModel) {
         player.play()
     }
 
-    // Folgt der Abspielposition und springt am Szenenende weiter oder hält an.
+    // Follows the playback position and skips ahead or stops at the end of a scene.
     LaunchedEffect(player) {
         while (true) {
             if (player.isPlaying) {
@@ -128,7 +128,7 @@ fun ReviewScreen(state: Screen.Review, model: MainViewModel) {
         }
     }
 
-    // Ein weggewischter Export läuft weiter und meldet sich, wenn er fertig ist.
+    // An export that was swiped away keeps running and shows up again when it is done.
     val exportFinished = state.export is ExportState.Done || state.export is ExportState.Failed
     LaunchedEffect(exportFinished) { if (exportFinished) showExport = true }
 
@@ -146,15 +146,15 @@ fun ReviewScreen(state: Screen.Review, model: MainViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (enabled.size == 1) "1 Szene" else "${enabled.size} Szenen")
+                        Text(if (enabled.size == 1) "1 scene" else "${enabled.size} scenes")
                         Text(
-                            "${formatTime(enabled.sumOf { it.durationUs })} von ${formatTime(state.curve.durationUs)}",
+                            "${formatTime(enabled.sumOf { it.durationUs })} of ${formatTime(state.curve.durationUs)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Button(onClick = { player.pause(); showExport = true }, enabled = enabled.isNotEmpty()) {
-                        Text(if (state.export is ExportState.Running) "Export läuft …" else "Exportieren")
+                        Text(if (state.export is ExportState.Running) "Exporting…" else "Export")
                     }
                 }
             }
@@ -163,7 +163,7 @@ fun ReviewScreen(state: Screen.Review, model: MainViewModel) {
         Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(state.video.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = ::leave) { Text("Anderes Video") }
+                TextButton(onClick = ::leave) { Text("Other video") }
             }
             AndroidView(
                 factory = {
@@ -171,7 +171,7 @@ fun ReviewScreen(state: Screen.Review, model: MainViewModel) {
                         setShowNextButton(false)
                         setShowPreviousButton(false)
                         controllerShowTimeoutMs = 1500
-                        // Beim Verschieben der Szenengrenzen soll das Bild frei bleiben.
+                        // Keep the picture unobstructed while moving scene boundaries.
                         controllerAutoShow = false
                         hideController()
                     }
@@ -207,17 +207,17 @@ fun ReviewScreen(state: Screen.Review, model: MainViewModel) {
 
     if (state.pendingSettings != null) {
         ConfirmDialog(
-            title = "Szenen neu berechnen?",
-            text = "Deine Änderungen an den Szenen gehen dabei verloren.",
-            confirm = "Neu berechnen",
+            title = "Recalculate scenes?",
+            text = "Your changes to the scenes will be lost.",
+            confirm = "Recalculate",
             onResult = model::confirmSettings,
         )
     }
     if (confirmLeave) {
         ConfirmDialog(
-            title = "Video schließen?",
-            text = "Deine Änderungen an den Szenen gehen dabei verloren.",
-            confirm = "Schließen",
+            title = "Close video?",
+            text = "Your changes to the scenes will be lost.",
+            confirm = "Close",
             onResult = { confirmLeave = false; if (it) model.close() },
         )
     }
@@ -242,7 +242,7 @@ private fun SelectedSegment(
     model: MainViewModel,
     onScrub: (Long) -> Unit,
 ) {
-    // Der Ausschnitt bleibt beim Ziehen stehen und richtet sich erst bei neuer Auswahl neu aus.
+    // The visible range stays put while dragging and only realigns when another scene is selected.
     val window = remember(segment.id, state.settings) {
         val margin = maxOf(10_000_000L, segment.durationUs / 3)
         (segment.startUs - margin).coerceAtLeast(0) to (segment.endUs + margin).coerceAtMost(state.curve.durationUs)
@@ -255,9 +255,9 @@ private fun SelectedSegment(
             onDone = model::persistEdits,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Anfang ${formatTime(segment.startUs)}", style = MaterialTheme.typography.bodySmall)
-            Text("Griffe ziehen zum Anpassen", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Ende ${formatTime(segment.endUs)}", style = MaterialTheme.typography.bodySmall)
+            Text("Start ${formatTime(segment.startUs)}", style = MaterialTheme.typography.bodySmall)
+            Text("Drag the handles to adjust", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("End ${formatTime(segment.endUs)}", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -281,12 +281,12 @@ private fun SceneList(
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 SettingsForm(state.settings, state.defaults, onApply = model::applySettings, onSaveDefaults = model::saveDefaults)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onPlayAll, enabled = state.segments.any { it.enabled }) { Text("Alle abspielen") }
-                    OutlinedButton(onClick = onAdd, enabled = canAdd) { Text("Szene hier ergänzen") }
+                    OutlinedButton(onClick = onPlayAll, enabled = state.segments.any { it.enabled }) { Text("Play all") }
+                    OutlinedButton(onClick = onAdd, enabled = canAdd) { Text("Add scene here") }
                 }
                 if (state.segments.isEmpty()) {
                     Text(
-                        "Keine Bewegung gefunden. Stell die Empfindlichkeit höher oder ergänze Szenen von Hand.",
+                        "No motion found. Increase the sensitivity or add scenes by hand.",
                         Modifier.padding(top = 12.dp),
                         color = MaterialTheme.colorScheme.secondary,
                     )
@@ -314,5 +314,5 @@ private fun ConfirmDialog(title: String, text: String, confirm: String, onResult
     title = { Text(title) },
     text = { Text(text) },
     confirmButton = { TextButton(onClick = { onResult(true) }) { Text(confirm) } },
-    dismissButton = { TextButton(onClick = { onResult(false) }) { Text("Abbrechen") } },
+    dismissButton = { TextButton(onClick = { onResult(false) }) { Text("Cancel") } },
 )

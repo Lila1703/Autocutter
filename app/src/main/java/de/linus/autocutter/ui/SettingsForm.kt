@@ -32,7 +32,7 @@ import de.linus.autocutter.analysis.DetectionSettings
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-/** Einstellungen als Zahlenfelder; neu berechnet wird erst mit „Übernehmen“. */
+/** Settings as number fields; scenes are only recalculated on "Apply". */
 @Composable
 fun SettingsForm(
     settings: DetectionSettings,
@@ -54,16 +54,16 @@ fun SettingsForm(
 
     Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField("Empfindlichkeit", "%", sensitivity, parseNumber(sensitivity, MAX_PERCENT) == null, ImeAction.Next, ::apply) { sensitivity = it }
-            NumberField("Vor-/Nachlauf", "s", padding, parseNumber(padding, MAX_SECONDS) == null, ImeAction.Next, ::apply) { padding = it }
-            NumberField("Pausen bis", "s", gap, parseNumber(gap, MAX_SECONDS) == null, ImeAction.Done, ::apply) { gap = it }
+            NumberField("Sensitivity", "%", sensitivity, parseNumber(sensitivity, MAX_PERCENT) == null, ImeAction.Next, ::apply) { sensitivity = it }
+            NumberField("Padding", "s", padding, parseNumber(padding, MAX_SECONDS) == null, ImeAction.Next, ::apply) { padding = it }
+            NumberField("Max pause", "s", gap, parseNumber(gap, MAX_SECONDS) == null, ImeAction.Done, ::apply) { gap = it }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = ::apply, enabled = entered != null && entered != settings) { Text("Übernehmen") }
+            Button(onClick = ::apply, enabled = entered != null && entered != settings) { Text("Apply") }
             TextButton(
                 onClick = { focus.clearFocus(); entered?.let(onSaveDefaults) },
                 enabled = entered != null && entered != defaults,
-            ) { Text(if (entered == defaults) "Ist Standard" else "Als Standard speichern") }
+            ) { Text(if (entered == defaults) "Is default" else "Save as default") }
         }
     }
 }
@@ -81,7 +81,7 @@ private fun RowScope.NumberField(
     var selection by remember { mutableStateOf(TextRange(value.length)) }
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    // Beim Antippen alles markieren, damit die Eingabe den alten Wert ersetzt statt aus 0 eine 30 zu machen.
+    // Select everything on tap so that typing replaces the old value instead of turning 0 into 30.
     LaunchedEffect(focused) { selection = if (focused) TextRange(0, value.length) else TextRange(value.length) }
     OutlinedTextField(
         value = TextFieldValue(value, selection),
@@ -103,7 +103,7 @@ private fun RowScope.NumberField(
 private const val MAX_PERCENT = 100
 private const val MAX_SECONDS = 600
 
-/** Liefert null, solange eine der Eingaben keine gültige Zahl im erlaubten Bereich ist. */
+/** Returns null as long as one of the inputs is not a valid number within the allowed range. */
 internal fun parseSettings(sensitivity: String, padding: String, gap: String): DetectionSettings? {
     return DetectionSettings(
         sensitivity = (parseNumber(sensitivity, MAX_PERCENT) ?: return null).toFloat() / 100f,
@@ -112,12 +112,12 @@ internal fun parseSettings(sensitivity: String, padding: String, gap: String): D
     )
 }
 
-/** Versteht Komma und Punkt. */
+/** Accepts both comma and point. */
 private fun parseNumber(text: String, max: Int): BigDecimal? =
     text.trim().replace(',', '.').toBigDecimalOrNull()?.takeIf { it.signum() >= 0 && it <= BigDecimal(max) }
 
-/** 40.0 → "40", 1.5 → "1,5" */
+/** 40.0 → "40", 1.5 → "1.5" */
 internal fun formatNumber(value: Double): String =
-    BigDecimal(value).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
+    BigDecimal(value).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 
 private val MICROS = BigDecimal(1_000_000)

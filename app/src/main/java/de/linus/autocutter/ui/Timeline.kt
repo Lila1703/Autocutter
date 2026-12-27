@@ -25,7 +25,7 @@ import de.linus.autocutter.analysis.Segment
 import kotlin.math.abs
 import kotlin.math.ln
 
-/** Ganzes Video: Szenen, Bewegungskurve und Abspielposition. Tippen springt an die Stelle. */
+/** Whole video: scenes, motion curve and playback position. Tapping jumps to that point. */
 @Composable
 fun OverviewTimeline(
     curve: MotionCurve,
@@ -40,7 +40,7 @@ fun OverviewTimeline(
         modifier
             .fillMaxWidth()
             .height(56.dp)
-            .semantics { contentDescription = "Zeitleiste des ganzen Videos" }
+            .semantics { contentDescription = "Timeline of the whole video" }
             .pointerInput(curve) {
                 detectTapGestures { onSeek((it.x / size.width * curve.durationUs).toLong()) }
             },
@@ -50,7 +50,7 @@ fun OverviewTimeline(
     }
 }
 
-/** Ausschnitt rund um eine Szene mit verschiebbarem Anfang und Ende. */
+/** Section around a scene with movable start and end. */
 @Composable
 fun SegmentEditor(
     curve: MotionCurve,
@@ -70,7 +70,7 @@ fun SegmentEditor(
         modifier
             .fillMaxWidth()
             .height(72.dp)
-            .semantics { contentDescription = "Anfang und Ende der Szene verschieben" }
+            .semantics { contentDescription = "Move the start and end of the scene" }
             .pointerInput(segment.id, fromUs, toUs) {
                 val usPerPx = (toUs - fromUs).toDouble() / size.width
                 fun x(us: Long) = ((us - fromUs) / usPerPx).toFloat()
@@ -122,7 +122,7 @@ private fun DrawScope.drawTimeline(curve: MotionCurve, segments: List<Segment>, 
         drawRect(color, Offset(left, 0f), Size((right - left).coerceAtLeast(2f), size.height))
     }
 
-    // Pro Bildschirmspalte der höchste Wert, damit kurze Bewegungen sichtbar bleiben.
+    // The highest value per screen column, so that short movements stay visible.
     val step = 2.dp.toPx()
     val columns = FloatArray((size.width / step).toInt() + 1)
     for (i in curve.timesUs.indices) {
@@ -137,7 +137,7 @@ private fun DrawScope.drawTimeline(curve: MotionCurve, segments: List<Segment>, 
     }
 }
 
-/** Logarithmisch, passend zum Empfindlichkeitsregler. */
+/** Logarithmic, matching the sensitivity setting. */
 private fun levelOf(score: Float): Float {
     if (score <= DetectionSettings.MIN_THRESHOLD) return 0f
     return (ln(score / DetectionSettings.MIN_THRESHOLD) / ln(0.5f / DetectionSettings.MIN_THRESHOLD)).coerceIn(0f, 1f)

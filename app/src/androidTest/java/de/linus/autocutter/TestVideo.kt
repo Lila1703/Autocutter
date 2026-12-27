@@ -10,7 +10,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Erzeugt ein Testvideo mit Ton, in dem sich zu festgelegten Sekunden ein Block bewegt. */
+/** Generates a test video with sound in which a block moves during given seconds. */
 class TestVideo(
     private val width: Int = 640,
     private val height: Int = 360,
@@ -75,7 +75,7 @@ class TestVideo(
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, 64_000)
         }
-        // Steigende Tonhöhe, damit sich alle Audiopakete unterscheiden.
+        // Rising pitch so that all audio packets differ.
         return encode(format, 1, seconds * rate / 1024, out) { codec, index, packet ->
             val buffer = codec.getInputBuffer(index)!!
             for (i in 0 until 1024) {

@@ -38,13 +38,13 @@ sealed interface Screen {
         val video: VideoRef,
         val curve: MotionCurve,
         val settings: DetectionSettings,
-        /** Werte, mit denen jedes neue Video startet. */
+        /** Values every new video starts with. */
         val defaults: DetectionSettings,
         val segments: List<Segment>,
-        /** Von Hand geändert; neue Einstellungen würden das verwerfen. */
+        /** Edited by hand; new settings would discard this. */
         val edited: Boolean = false,
         val selectedId: Int? = null,
-        /** Einstellungen, die auf Bestätigung warten, weil sie Handkorrekturen verwerfen. */
+        /** Settings waiting for confirmation because they discard manual edits. */
         val pendingSettings: DetectionSettings? = null,
         val export: ExportState? = null,
     ) : Screen
@@ -75,13 +75,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val video = withContext(Dispatchers.IO) {
                 runCatching {
-                    // Manche Anbieter vergeben keine dauerhaften Rechte; dann gilt der Zugriff bis zum Beenden.
+                    // Some providers do not grant permanent access; it then lasts until the app is closed.
                     runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     describe(uri)
                 }.getOrNull()
             }
             if (video == null) {
-                _screen.value = Screen.Pick("Die Datei konnte nicht geöffnet werden.")
+                _screen.value = Screen.Pick("The file could not be opened.")
                 return@launch
             }
             saveSession(video)
@@ -108,7 +108,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _screen.value = Screen.Pick()
     }
 
-    // --- Szenen bearbeiten ---
+    // --- Editing scenes ---
 
     fun applySettings(settings: DetectionSettings) {
         review { if (it.edited) it.copy(pendingSettings = settings) else it.rebuilt(settings) }
@@ -120,7 +120,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         persistEdits()
     }
 
-    /** Gilt für künftige Videos; die Szenen des offenen Videos bleiben, wie sie sind. */
+    /** Applies to future videos; the scenes of the open video stay as they are. */
     fun saveDefaults(settings: DetectionSettings) {
         defaultPrefs.edit { putSettings(settings) }
         review { it.copy(defaults = settings) }
@@ -130,7 +130,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setEnabled(id: Int, enabled: Boolean) = editSegments { list -> list.map { if (it.id == id) it.copy(enabled = enabled) else it } }
 
-    /** Verschiebt Anfang und Ende, höchstens bis zu den Nachbarszenen. */
+    /** Moves start and end, at most up to the neighbouring scenes. */
     fun resize(id: Int, startUs: Long, endUs: Long) = review { state ->
         val i = state.segments.indexOfFirst { it.id == id }
         if (i < 0) return@review state
@@ -142,7 +142,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         state.copy(edited = true, segments = state.segments.toMutableList().also { it[i] = old.copy(startUs = start, endUs = end) })
     }
 
-    /** Legt rund um [positionUs] eine neue Szene an, sofern dort noch keine ist. */
+    /** Adds a new scene around [positionUs] unless there already is one. */
     fun addSegment(positionUs: Long) = review { state ->
         if (state.segments.any { positionUs in it.startUs..it.endUs }) return@review state
         val min = state.segments.lastOrNull { it.endUs < positionUs }?.endUs ?: 0L
@@ -152,7 +152,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         state.copy(edited = true, selectedId = id, segments = (state.segments + segment).sortedBy { it.startUs })
     }
 
-    /** Sichert die Bearbeitung, z. B. nach dem Loslassen eines Griffs. */
+    /** Saves the edits, e.g. after a handle is released. */
     fun persistEdits() {
         val state = _screen.value as? Screen.Review ?: return
         prefs.edit {
@@ -172,7 +172,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val selected = state.segments.filter { it.enabled }
         if (selected.isEmpty()) return
         if (selected.size > ExportWorker.MAX_SEGMENTS) {
-            review { it.copy(export = ExportState.Failed("Mehr als ${ExportWorker.MAX_SEGMENTS} Szenen auf einmal gehen nicht. Überbrücke längere Pausen.")) }
+            review { it.copy(export = ExportState.Failed("Cannot export more than ${ExportWorker.MAX_SEGMENTS} scenes at once. Try a higher max pause.")) }
             return
         }
         val request = ExportWorker.request(state.video.uri, state.video.name.substringBeforeLast('.'), state.curve.durationUs, selected, mode)
@@ -184,7 +184,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     null -> return@collect
                     WorkInfo.State.SUCCEEDED -> ExportState.Done(ExportWorker.outputUris(info.outputData))
                     WorkInfo.State.FAILED ->
-                        ExportState.Failed(info.outputData.getString(ExportWorker.KEY_ERROR) ?: "Der Export ist fehlgeschlagen.")
+                        ExportState.Failed(info.outputData.getString(ExportWorker.KEY_ERROR) ?: "The export failed.")
                     WorkInfo.State.CANCELLED -> null
                     else -> ExportState.Running(info.progress.getFloat(ExportWorker.KEY_PROGRESS, 0f))
                 }
@@ -199,7 +199,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissExport() = review { it.copy(export = null) }
 
-    // --- intern ---
+    // --- Internal ---
 
     private fun review(change: (Screen.Review) -> Screen.Review) = _screen.update { if (it is Screen.Review) change(it) else it }
 
@@ -246,10 +246,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     null -> Unit
                     WorkInfo.State.SUCCEEDED -> {
                         val curve = withContext(Dispatchers.IO) { store.load(video.cacheKey) }
-                        if (curve != null) showReview(video, curve) else fail("Das Analyseergebnis fehlt. Bitte erneut versuchen.")
+                        if (curve != null) showReview(video, curve) else fail("The analysis result is missing. Please try again.")
                         watcher?.cancel()
                     }
-                    WorkInfo.State.FAILED -> fail(info.outputData.getString(AnalysisWorker.KEY_ERROR) ?: "Die Analyse ist fehlgeschlagen.")
+                    WorkInfo.State.FAILED -> fail(info.outputData.getString(AnalysisWorker.KEY_ERROR) ?: "The analysis failed.")
                     WorkInfo.State.CANCELLED -> close()
                     else -> _screen.value = Screen.Analyzing(video, info.progress.getFloat(AnalysisWorker.KEY_PROGRESS, 0f))
                 }

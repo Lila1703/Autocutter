@@ -17,12 +17,12 @@ import java.io.Closeable
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 
-/** Zeitbereich im Original; Anfang ist ein Keyframe, Ende der nächste Keyframe oder das Videoende. */
+/** Time range in the original; starts at a keyframe and ends at the next keyframe or the end of the video. */
 data class CutRange(val startUs: Long, val endUs: Long) {
     val durationUs get() = endUs - startUs
 }
 
-/** Kopiert Ausschnitte eines Videos ohne Neukodierung in eine neue MP4-Datei. */
+/** Copies parts of a video into a new MP4 file without re-encoding. */
 @OptIn(UnstableApi::class)
 class KeyframeCutter(context: Context, uri: Uri) : Closeable {
     private val video = MediaExtractor()
@@ -36,7 +36,7 @@ class KeyframeCutter(context: Context, uri: Uri) : Closeable {
         try {
             video.setDataSource(context, uri, null)
             audio.setDataSource(context, uri, null)
-            videoTrack = video.findTrack("video/") ?: throw UnsupportedVideoException("Die Datei enthält keine Videospur.")
+            videoTrack = video.findTrack("video/") ?: throw UnsupportedVideoException("The file does not contain a video track.")
             audioTrack = audio.findTrack("audio/")
             video.selectTrack(videoTrack)
             audioTrack?.let(audio::selectTrack)
@@ -52,7 +52,7 @@ class KeyframeCutter(context: Context, uri: Uri) : Closeable {
         }
     }
 
-    /** Erweitert die gewünschten Bereiche auf Keyframes und verbindet, was sich dadurch überlappt. */
+    /** Extends the requested ranges to keyframes and merges those that overlap as a result. */
     fun snap(ranges: List<CutRange>, merge: Boolean): List<CutRange> {
         val result = mutableListOf<CutRange>()
         for (range in ranges.sortedBy { it.startUs }) {
@@ -71,7 +71,7 @@ class KeyframeCutter(context: Context, uri: Uri) : Closeable {
         return result
     }
 
-    /** Schreibt [ranges] (aus [snap]) hintereinander nach [output]. Liefert false bei Abbruch. */
+    /** Writes [ranges] (from [snap]) one after another to [output]. Returns false if cancelled. */
     fun write(ranges: List<CutRange>, output: FileOutputStream, isCancelled: () -> Boolean, onProgress: (Long) -> Unit): Boolean {
         val muxer = Mp4Muxer.Builder(SeekableMuxerOutput.of(output)).build()
         var finished = false
@@ -91,7 +91,7 @@ class KeyframeCutter(context: Context, uri: Uri) : Closeable {
                     val audioUs = if (audioOut == null) null else audio.sampleTime.takeIf { it >= 0 && it < range.endUs }
                     when {
                         videoUs != null && (audioUs == null || videoUs <= audioUs) -> {
-                            // Bilder, die vor dem Keyframe angezeigt würden, verweisen auf Weggeschnittenes.
+                            // Frames that would be shown before the keyframe refer to parts that were cut away.
                             if (videoUs >= range.startUs) copy(video, muxer, videoOut, videoUs - range.startUs + offsetUs)
                             video.advance()
                             onProgress((offsetUs + videoUs - range.startUs).coerceAtLeast(0))

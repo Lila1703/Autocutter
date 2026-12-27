@@ -31,7 +31,7 @@ class PipelineTest {
 
     private fun source(name: String = "source.mp4", video: TestVideo) = File(dir, name).also(video::writeTo)
 
-    /** Dasselbe Video für mehrere Tests; das Erzeugen ist der langsamste Teil. */
+    /** The same video for several tests; generating it is the slowest part. */
     private fun sharedSource() = shared ?: File(context.cacheDir, "shared-source.mp4").also {
         TestVideo(moving = twoScenes).writeTo(it)
         shared = it
@@ -46,8 +46,8 @@ class PipelineTest {
     private fun assertScenes(found: List<Segment>) {
         assertEquals("$found", 2, found.size)
         for ((scene, expected) in found.zip(listOf(20.0 to 28.0, 40.0 to 46.0))) {
-            assertEquals("Anfang $scene", expected.first, scene.startUs / 1e6, 1.6)
-            assertEquals("Ende $scene", expected.second, scene.endUs / 1e6, 2.1)
+            assertEquals("start $scene", expected.first, scene.startUs / 1e6, 1.6)
+            assertEquals("end $scene", expected.second, scene.endUs / 1e6, 2.1)
         }
     }
 
@@ -55,13 +55,13 @@ class PipelineTest {
 
     @Test fun findsScenesFromKeyframes() {
         val (sampled, scenes) = detect(sharedSource())
-        assertTrue("${sampled.frames.size} Bilder", sampled.frames.size in 55..65)
+        assertTrue("${sampled.frames.size} frames", sampled.frames.size in 55..65)
         assertScenes(scenes)
     }
 
     @Test fun findsScenesWithRareKeyframes() {
         val (sampled, scenes) = detect(source(video = TestVideo(keyframeInterval = 10, moving = twoScenes)))
-        assertTrue("${sampled.frames.size} Bilder", sampled.frames.size in 110..130)
+        assertTrue("${sampled.frames.size} frames", sampled.frames.size in 110..130)
         assertScenes(scenes)
     }
 
@@ -84,7 +84,7 @@ class PipelineTest {
             assertEquals(totalUs / 1e6, info.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() / 1e3, 0.1)
         }
 
-        // Jedes Paket muss unverändert aus dem Original stammen und an der richtigen Stelle liegen.
+        // Every packet must come from the original unchanged and sit at the right position.
         for (type in listOf("video/", "audio/")) {
             val original = packets(source, type).groupBy({ it.second }, { it.first })
             val copied = packets(output, type)
@@ -93,24 +93,24 @@ class PipelineTest {
             for ((time, hash) in copied) {
                 val offset = ranges[0].durationUs
                 val sourceTime = if (time < offset - 500) time + ranges[0].startUs else time - offset + ranges[1].startUs
-                val candidates = original[hash] ?: error("$type-Paket bei $time stammt nicht aus dem Original")
-                assertTrue("$type bei $time: erwartet $sourceTime, möglich $candidates", candidates.any { abs(it - sourceTime) < 1_000 })
+                val candidates = original[hash] ?: error("$type packet at $time is not from the original")
+                assertTrue("$type at $time: expected $sourceTime, candidates $candidates", candidates.any { abs(it - sourceTime) < 1_000 })
             }
         }
 
-        // Das Ergebnis lässt sich dekodieren und enthält beide Szenen.
+        // The result can be decoded and contains both scenes.
         val frames = FrameSampler(context).sample(Uri.fromFile(output), { false }, {})!!.frames
         assertEquals(totalUs / 1e6, frames.size.toDouble(), 2.0)
     }
 
-    /** Legt ein Video zum Ausprobieren der Oberfläche ab: `-e demo true` */
+    /** Writes a video for trying out the UI: `-e demo true` */
     @Test fun writesDemoVideo() {
         assumeTrue(argument("demo"))
         TestVideo(1280, 720, seconds = 180, rotation = 0, moving = { it in 20..34 || it in 80..95 || it in 140..150 })
             .writeTo(File(context.getExternalFilesDir(null), "demo.mp4"))
     }
 
-    /** Braucht etwa 5 GB Platz, deshalb nur auf Wunsch: `-e large true` */
+    /** Needs about 5 GB of space, so it only runs on request: `-e large true` */
     @Test fun writesFilesLargerThan4GB() {
         assumeTrue(argument("large"))
         val source = source(video = TestVideo(1280, 720, seconds = 6, fps = 30, bitRate = 200_000_000, noisy = true))
@@ -130,7 +130,7 @@ class PipelineTest {
         val buffer = ByteBuffer.allocateDirect(8 shl 20)
         val last = ByteArray(extractor.readSampleData(buffer, 0)).also { buffer.get(it) }
         extractor.release()
-        assertTrue("letztes Keyframe stimmt nicht", packets(source, "video/").any { it.second == last.contentHashCode() })
+        assertTrue("last keyframe does not match", packets(source, "video/").any { it.second == last.contentHashCode() })
     }
 
     private fun argument(name: String) = InstrumentationRegistry.getArguments().getString(name) == "true"

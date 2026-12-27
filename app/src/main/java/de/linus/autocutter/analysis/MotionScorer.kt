@@ -3,15 +3,15 @@ package de.linus.autocutter.analysis
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Größe des Helligkeitsrasters, auf das jedes Bild verkleinert wird. */
+/** Size of the brightness grid each frame is shrunk to. */
 const val GRID_WIDTH = 96
 const val GRID_HEIGHT = 54
 const val GRID_CELLS = GRID_WIDTH * GRID_HEIGHT
 
-/** Ein verkleinertes Bild: ein Helligkeitswert (0..255) pro Rasterzelle. */
+/** A shrunken frame: one brightness value (0..255) per grid cell. */
 class LumaFrame(val timeUs: Long, val luma: ByteArray)
 
-/** Bewegungswert je Zeitpunkt: Anteil der Bildfläche (0..1), auf der sich etwas tut. */
+/** Motion score per point in time: the share of the image area (0..1) where something happens. */
 class MotionCurve(val durationUs: Long, val timesUs: LongArray, val scores: FloatArray) {
     init {
         require(timesUs.size == scores.size)
@@ -19,13 +19,13 @@ class MotionCurve(val durationUs: Long, val timesUs: LongArray, val scores: Floa
 }
 
 /**
- * Bewertet, wie viel in jedem Bild einer Stativaufnahme passiert.
+ * Scores how much happens in each frame of a tripod recording.
  *
- * Zwei Signale, das stärkere zählt:
- *  - Bewegung: Unterschied zum vorherigen Bild.
- *  - Anwesenheit: Unterschied zum Hintergrund (Median über einige Minuten), aber nur in Zellen, die
- *    sich vor Kurzem oder gleich danach verändern. Ein abgestellter Stuhl weicht zwar auch vom
- *    Hintergrund ab, bewegt sich aber nicht und zählt deshalb nach kurzer Zeit nicht mehr.
+ * Two signals, the stronger one counts:
+ *  - Motion: difference from the previous frame.
+ *  - Presence: difference from the background (median over several minutes), but only in cells that
+ *    changed recently or are about to change. A chair that was put down also differs from the
+ *    background, but it does not move and therefore stops counting after a short time.
  */
 object MotionScorer {
     private const val MIN_THRESHOLD = 9f
@@ -71,7 +71,7 @@ object MotionScorer {
         return MotionCurve(durationUs, times, scores)
     }
 
-    /** Je Bild und Zelle: Verändert sich die Zelle innerhalb der nächsten Sekunden? */
+    /** Per frame and cell: does the cell change within the next few seconds? */
     private fun nextMoveTimes(moved: Array<BooleanArray>, times: LongArray): Array<BooleanArray> {
         val next = LongArray(GRID_CELLS) { Long.MAX_VALUE / 2 }
         val result = Array(moved.size) { BooleanArray(GRID_CELLS) }
@@ -84,7 +84,7 @@ object MotionScorer {
         return result
     }
 
-    /** Zellen, die ständig rauschen oder flackern, bekommen eine höhere Schwelle. */
+    /** Cells that constantly show noise or flicker get a higher threshold. */
     private fun cellThresholds(frames: List<LumaFrame>): FloatArray {
         val picks = spread(1, frames.lastIndex, NOISE_SAMPLES)
         val histograms = ShortArray(GRID_CELLS * 256)
@@ -117,8 +117,8 @@ object MotionScorer {
     }
 
     /**
-     * Unterschied zweier Zellwerte nach Ausgleich der Belichtung. Überstrahlte Zellen können in
-     * Wirklichkeit beliebig heller sein; dort zählt nur, was sich damit nicht erklären lässt.
+     * Difference between two cell values after compensating for exposure. Overexposed cells may in
+     * reality be any amount brighter, so only what this cannot explain counts there.
      */
     private fun difference(a: Int, b: Int, gain: Float): Float {
         val expected = (gain * b).coerceAtMost(255f)
@@ -127,14 +127,14 @@ object MotionScorer {
         return abs(a - expected)
     }
 
-    /** Gemeinsamer Helligkeitsfaktor zweier Bilder, z. B. durch die Belichtungsautomatik. */
+    /** Common brightness factor between two frames, e.g. caused by auto exposure. */
     private fun gainBetween(a: ByteArray, b: ByteArray): Float {
         val histogram = ShortArray(GAIN_BINS)
         var count = 0
         for (c in 0 until GRID_CELLS) {
             val av = a.u(c)
             val bv = b.u(c)
-            // Fast schwarze und überstrahlte Zellen sagen nichts über den Faktor aus.
+            // Nearly black and overexposed cells say nothing about the factor.
             if (bv in 16..240 && av in 16..240) {
                 histogram[(av * GAIN_SCALE / bv).coerceAtMost(GAIN_BINS - 1)]++
                 count++
@@ -144,7 +144,7 @@ object MotionScorer {
         return (median(histogram, 0, count) + 0.5f) / GAIN_SCALE
     }
 
-    /** Zählt veränderte Zellen, die mindestens zwei veränderte Nachbarn haben. */
+    /** Counts changed cells that have at least two changed neighbours. */
     private fun clusteredCells(cells: BooleanArray): Int {
         var total = 0
         for (y in 0 until GRID_HEIGHT) for (x in 0 until GRID_WIDTH) {
@@ -155,7 +155,7 @@ object MotionScorer {
                     if (cells[ny * GRID_WIDTH + nx]) neighbours++
                 }
             }
-            if (neighbours >= 3) total++ // die Zelle selbst zählt mit
+            if (neighbours >= 3) total++ // includes the cell itself
         }
         return total
     }

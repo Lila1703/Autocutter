@@ -13,7 +13,7 @@ import de.linus.autocutter.ProgressNotification
 import java.io.IOException
 
 class AnalysisWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
-    private val notification = ProgressNotification(context, id, "Video wird analysiert", 1)
+    private val notification = ProgressNotification(context, id, "Analyzing video", 1)
 
     override fun getForegroundInfo(): ForegroundInfo = notification.foregroundInfo()
 
@@ -30,16 +30,16 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : Worker(contex
             AnalysisStore(applicationContext).save(key, MotionScorer.score(video.frames, video.durationUs))
             Result.success()
         } catch (e: IOException) {
-            failure(e, (e as? UnsupportedVideoException)?.message ?: "Das Video konnte nicht gelesen werden.")
+            failure(e, (e as? UnsupportedVideoException)?.message ?: "The video could not be read.")
         } catch (e: SecurityException) {
-            failure(e, "Kein Zugriff mehr auf das Video. Bitte neu auswählen.")
+            failure(e, "No longer allowed to access the video. Please select it again.")
         } catch (e: OutOfMemoryError) {
-            failure(e, "Zu wenig Arbeitsspeicher für dieses Video.")
+            failure(e, "Not enough memory for this video.")
         }
     }
 
     private fun failure(e: Throwable, message: String): Result {
-        Log.e("Autocutter", "Analyse fehlgeschlagen", e)
+        Log.e("Autocutter", "Analysis failed", e)
         return Result.failure(Data.Builder().putString(KEY_ERROR, message).build())
     }
 

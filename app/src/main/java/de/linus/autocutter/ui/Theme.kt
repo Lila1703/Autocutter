@@ -27,7 +27,7 @@ private val Colors = darkColorScheme(
     onSurfaceVariant = Color(0xFFB4C0BB),
 )
 
-/** Immer dunkel, damit das Videobild im Vordergrund steht. */
+/** Always dark so that the video stays in focus. */
 @Composable
 fun AutocutterTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = Colors, content = content)
 

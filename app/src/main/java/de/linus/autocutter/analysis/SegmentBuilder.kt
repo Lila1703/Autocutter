@@ -3,7 +3,7 @@ package de.linus.autocutter.analysis
 import kotlin.math.exp
 import kotlin.math.ln
 
-/** Eine Szene im Originalvideo. */
+/** A scene in the original video. */
 data class Segment(
     val id: Int,
     val startUs: Long,
@@ -14,12 +14,12 @@ data class Segment(
 }
 
 data class DetectionSettings(
-    /** 0 = nur große Bewegungen, 1 = auch kleinste. */
+    /** 0 = only large movements, 1 = even the smallest. */
     val sensitivity: Float = 0.4f,
     val paddingUs: Long = 0,
     val mergeGapUs: Long = 0,
 ) {
-    /** Ab diesem Anteil der Bildfläche gilt ein Zeitpunkt als bewegt (logarithmisch 5 % … 0,05 %). */
+    /** From this share of the image area on, a point in time counts as motion (logarithmic, 5% … 0.05%). */
     val threshold: Float
         get() = exp(ln(MAX_THRESHOLD) + sensitivity * (ln(MIN_THRESHOLD) - ln(MAX_THRESHOLD)))
 
@@ -36,7 +36,7 @@ object SegmentBuilder {
         val raw = mutableListOf<LongArray>()
         for (i in times.indices) {
             if (curve.scores[i] < threshold) continue
-            // Die Bewegung kann irgendwann seit der letzten und bis zur nächsten Abtastung liegen.
+            // The motion may lie anywhere between the previous and the next sample.
             val start = if (i > 0) times[i - 1] else 0L
             val end = if (i < times.lastIndex) times[i + 1] else curve.durationUs
             val last = raw.lastOrNull()

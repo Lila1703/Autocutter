@@ -46,38 +46,38 @@ fun ExportSheet(
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (export) {
                 null -> {
-                    Text("Exportieren", style = MaterialTheme.typography.titleLarge)
-                    ModeOption("Ein Video", "Alle Szenen hintereinander, ${formatTime(segments.sumOf { it.durationUs })}", mode == ExportMode.SINGLE_VIDEO) {
+                    Text("Export", style = MaterialTheme.typography.titleLarge)
+                    ModeOption("One video", "All scenes in a row, ${formatTime(segments.sumOf { it.durationUs })}", mode == ExportMode.SINGLE_VIDEO) {
                         mode = ExportMode.SINGLE_VIDEO
                     }
-                    ModeOption("Einzelne Clips", if (segments.size == 1) "1 Datei" else "${segments.size} Dateien", mode == ExportMode.SEPARATE_CLIPS) {
+                    ModeOption("Separate clips", if (segments.size == 1) "1 file" else "${segments.size} files", mode == ExportMode.SEPARATE_CLIPS) {
                         mode = ExportMode.SEPARATE_CLIPS
                     }
                     Text(
-                        "Bild und Ton werden in Originalqualität übernommen. Szenen können dadurch bis zu etwa eine Sekunde früher beginnen oder später enden.",
+                        "Video and audio keep their original quality. Scenes may therefore start or end up to about a second outside the chosen range.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = { onExport(mode) }, modifier = Modifier.fillMaxWidth()) { Text("Export starten") }
+                    Button(onClick = { onExport(mode) }, modifier = Modifier.fillMaxWidth()) { Text("Start export") }
                 }
                 is ExportState.Running -> {
-                    Text("Export läuft", style = MaterialTheme.typography.titleLarge)
+                    Text("Exporting", style = MaterialTheme.typography.titleLarge)
                     LinearProgressIndicator(progress = { export.progress }, modifier = Modifier.fillMaxWidth())
-                    Text("${(export.progress * 100).toInt()} %. Du kannst die App verlassen.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = onCancel) { Text("Abbrechen") }
+                    Text("${(export.progress * 100).toInt()}%. You can leave the app.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = onCancel) { Text("Cancel") }
                 }
                 is ExportState.Done -> {
-                    Text("Export fertig", style = MaterialTheme.typography.titleLarge)
-                    Text("Gespeichert in deiner Galerie unter Movies/Autocutter.")
+                    Text("Export finished", style = MaterialTheme.typography.titleLarge)
+                    Text("Saved to your gallery in Movies/Autocutter.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { context.share(export.outputs) }) { Text("Teilen") }
-                        TextButton(onClick = onDismiss) { Text("Schließen") }
+                        Button(onClick = { context.share(export.outputs) }) { Text("Share") }
+                        TextButton(onClick = onDismiss) { Text("Close") }
                     }
                 }
                 is ExportState.Failed -> {
-                    Text("Export fehlgeschlagen", style = MaterialTheme.typography.titleLarge)
+                    Text("Export failed", style = MaterialTheme.typography.titleLarge)
                     Text(export.message, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = onDismiss) { Text("Schließen") }
+                    TextButton(onClick = onDismiss) { Text("Close") }
                 }
             }
         }

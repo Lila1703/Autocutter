@@ -1,6 +1,6 @@
 buildscript {
     dependencies {
-        // AGP 9 kompiliert Kotlin selbst; hiermit wird dessen Kotlin-Version festgelegt.
+        // AGP 9 compiles Kotlin itself; this pins the Kotlin version it uses.
         classpath(libs.kotlin.gradle.plugin)
     }
 }

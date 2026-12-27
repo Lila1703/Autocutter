@@ -12,7 +12,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
 import java.util.UUID
 
-/** Benachrichtigung mit Fortschritt, die Analyse und Export im Hintergrund am Leben hält. */
+/** Progress notification that keeps analysis and export alive in the background. */
 class ProgressNotification(private val context: Context, private val workId: UUID, private val title: String, private val id: Int) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private var lastPercent = -1
@@ -20,12 +20,12 @@ class ProgressNotification(private val context: Context, private val workId: UUI
 
     fun foregroundInfo(): ForegroundInfo {
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Fortschritt", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, "Progress", NotificationManager.IMPORTANCE_LOW),
         )
         return ForegroundInfo(id, build(0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
-    /** Meldet höchstens zweimal pro Sekunde. Liefert true, wenn eine neue Prozentzahl gemeldet wurde. */
+    /** Reports at most twice per second. Returns true if a new percentage was reported. */
     fun update(progress: Float): Boolean {
         val percent = (progress * 100).toInt()
         val now = SystemClock.elapsedRealtime()
@@ -50,7 +50,7 @@ class ProgressNotification(private val context: Context, private val workId: UUI
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, "Abbrechen", cancel).build())
+            .addAction(Notification.Action.Builder(null, "Cancel", cancel).build())
             .build()
     }
 
