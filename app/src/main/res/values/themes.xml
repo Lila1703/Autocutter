@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Autocutter" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+    <color name="background">#FF101413</color>
+    <color name="icon_background">#FF12312B</color>
+</resources>
